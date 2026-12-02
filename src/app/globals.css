@@ -42,3 +42,18 @@ body {
   font-size: 1.15rem;
   font-weight: 600;
 }
+
+/* Automatisch geplante Blöcke: hell hinterlegt mit kräftigem Rand links (Farben kommen aus Calendar.tsx) */
+.fc .put-planned {
+  border-width: 0 0 0 3px !important;
+  border-style: solid !important;
+}
+.fc .put-planned .fc-event-main,
+.fc .put-planned .fc-event-time,
+.fc .put-planned .fc-event-title {
+  color: var(--foreground) !important;
+}
+.put-planned-swatch {
+  background: color-mix(in srgb, #7c3aed 22%, var(--background));
+  border-left: 3px solid #7c3aed;
+}
