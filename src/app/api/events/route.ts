@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   const end = new Date(searchParams.get("end") ?? Date.now());
 
   const events = await db.event.findMany({
-    where: { start: { lt: end }, end: { gt: start } },
+    where: { start: { lt: end }, end: { gt: start }, hidden: false },
     include: { course: { select: { name: true, color: true } }, hobby: { select: { color: true } } },
     orderBy: { start: "asc" },
   });
@@ -37,7 +37,7 @@ export async function GET(req: Request) {
           start: `${d.date}T${s.startTime}:00`,
           end: `${d.date}T${s.endTime}:00`,
           color: h.color,
-          extendedProps: { category: "HOBBY", location: s.location },
+          extendedProps: { category: "HOBBY", location: s.location, kind: "training", link: "/hobbys" },
         })),
     ),
   );
@@ -55,7 +55,7 @@ export async function GET(req: Request) {
           title: `🎂 ${p.name}${age ? ` (${age})` : ""}`,
           start: d,
           allDay: true,
-          extendedProps: { category: "SOCIAL" },
+          extendedProps: { category: "SOCIAL", kind: "birthday", link: "/freunde" },
         };
       }),
   );
@@ -69,8 +69,7 @@ export async function GET(req: Request) {
       start: c.examDate!.toISOString().slice(0, 10),
       allDay: true,
       color: c.color,
-      url: `/uni/${c.id}`,
-      extendedProps: { category: "UNI", course: c.name },
+      extendedProps: { category: "UNI", course: c.name, kind: "exam", link: `/uni/${c.id}` },
     })),
     ...events.map((e) => ({
       id: e.id,
@@ -85,7 +84,34 @@ export async function GET(req: Request) {
         course: e.course?.name,
         planned: e.planned,
         description: e.description,
+        // manual = selbst eingetragen, import = aus einem Kalender-Abo, planned = automatisch geplant
+        kind: e.planned ? "planned" : e.sourceId ? "import" : "manual",
       },
     })),
   ]);
+}
+
+const CATEGORY_KEYS = ["UNI", "STUDY", "HOBBY", "SOCIAL", "OTHER"];
+
+// Termin von Hand anlegen
+export async function POST(req: Request) {
+  const body = await req.json();
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  const start = new Date(body.start);
+  const end = new Date(body.end);
+  if (!title || isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) {
+    return NextResponse.json({ error: "Titel, Beginn und ein Ende nach dem Beginn sind Pflicht." }, { status: 400 });
+  }
+  const event = await db.event.create({
+    data: {
+      title,
+      start,
+      end,
+      allDay: !!body.allDay,
+      category: CATEGORY_KEYS.includes(body.category) ? body.category : "OTHER",
+      location: typeof body.location === "string" && body.location.trim() ? body.location.trim() : null,
+      description: typeof body.description === "string" && body.description.trim() ? body.description.trim() : null,
+    },
+  });
+  return NextResponse.json(event, { status: 201 });
 }
