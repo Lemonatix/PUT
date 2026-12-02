@@ -25,9 +25,16 @@ export default function HobbyFields({ hobby }: { hobby?: Hobby }) {
         Art
         <select name="kind" defaultValue={hobby?.kind ?? "PRACTICE"} className={input}>
           {Object.entries(HOBBY_KINDS).map(([k, v]) => (
-            <option key={k} value={k}>{v.label} – {v.hint}</option>
+            <option key={k} value={k}>{v.label}</option>
           ))}
         </select>
+        <span className="text-xs text-black/50 dark:text-white/50">
+          {Object.values(HOBBY_KINDS).map((v) => (
+            <span key={v.label} className="block">
+              <span className="font-medium">{v.label}:</span> {v.hint}
+            </span>
+          ))}
+        </span>
       </label>
       <label className="grid gap-1 text-sm">
         Wie gut bist du jetzt?
