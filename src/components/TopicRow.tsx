@@ -37,7 +37,7 @@ export default function TopicRow({ topic }: { topic: Topic }) {
             aria-checked={t.mastery === l.value}
             title={l.label}
             onClick={() => save({ mastery: l.value })}
-            className="size-7 rounded text-xs font-medium tabular-nums transition"
+            className="size-7 rounded text-xs font-medium tabular-nums transition hover:scale-110 active:scale-95"
             style={
               t.mastery >= l.value
                 ? { background: levelColor[t.mastery - 1], color: "white" }
