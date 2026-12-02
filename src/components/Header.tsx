@@ -31,7 +31,7 @@ export default function Header() {
     <header className="border-b border-black/10 dark:border-white/10">
       <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
         <Link href="/" className="text-lg font-semibold tracking-tight">
-          PUT <span className="font-normal text-black/50 dark:text-white/50">· Plan ur time</span>
+          PUT <span className="hidden font-normal text-black/50 sm:inline dark:text-white/50">· Plan ur time</span>
         </Link>
         <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {nav.map((n) => (
