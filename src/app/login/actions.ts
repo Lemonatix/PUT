@@ -1,17 +1,18 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { createSession, safeEqual, SESSION_COOKIE, SESSION_DAYS } from "@/lib/auth";
 
-export async function login(_prev: string | null, f: FormData): Promise<string | null> {
+export type LoginState = { error?: string; next?: string } | null;
+
+export async function login(_prev: LoginState, f: FormData): Promise<LoginState> {
   const expected = process.env.APP_PASSWORD;
-  if (!expected) return "APP_PASSWORD ist auf dem Server nicht gesetzt.";
+  if (!expected) return { error: "APP_PASSWORD ist auf dem Server nicht gesetzt." };
 
   const password = String(f.get("password") ?? "");
   if (!safeEqual(password, expected)) {
     await new Promise((r) => setTimeout(r, 800)); // Ausprobieren bremsen
-    return "Falsches Passwort.";
+    return { error: "Falsches Passwort." };
   }
 
   (await cookies()).set(SESSION_COOKIE, await createSession(), {
@@ -22,10 +23,10 @@ export async function login(_prev: string | null, f: FormData): Promise<string |
     maxAge: SESSION_DAYS * 86_400,
   });
   const next = String(f.get("next") ?? "/");
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  // Weiterleitung macht das Formular per vollständigem Neuladen (siehe LoginForm)
+  return { next: next.startsWith("/") && !next.startsWith("//") ? next : "/" };
 }
 
 export async function logout() {
   (await cookies()).delete(SESSION_COOKIE);
-  redirect("/login");
 }
