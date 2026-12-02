@@ -13,8 +13,23 @@ export async function GET(req: Request) {
     orderBy: { start: "asc" },
   });
 
-  return NextResponse.json(
-    events.map((e) => ({
+  // Prüfungstermine der Fächer als ganztägige Einträge
+  const exams = await db.course.findMany({
+    where: { examDate: { gte: start, lt: end } },
+    select: { id: true, name: true, color: true, examDate: true },
+  });
+
+  return NextResponse.json([
+    ...exams.map((c) => ({
+      id: `exam-${c.id}`,
+      title: `Prüfung: ${c.name}`,
+      start: c.examDate!.toISOString().slice(0, 10),
+      allDay: true,
+      color: c.color,
+      url: `/uni/${c.id}`,
+      extendedProps: { category: "UNI", course: c.name },
+    })),
+    ...events.map((e) => ({
       id: e.id,
       title: e.title,
       start: e.start,
@@ -23,5 +38,5 @@ export async function GET(req: Request) {
       color: e.course?.color ?? e.hobby?.color ?? undefined,
       extendedProps: { category: e.category, location: e.location, course: e.course?.name },
     })),
-  );
+  ]);
 }
