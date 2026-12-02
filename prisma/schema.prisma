@@ -1,0 +1,109 @@
+// PUT – Plan ur time
+// Lokal läuft SQLite (keine Einrichtung nötig). Für das Hosting kann der
+// provider später auf "postgresql" oder "mysql" umgestellt werden.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Uni ----------
+
+model Semester {
+  id        String   @id @default(cuid())
+  name      String // z. B. "WiSe 2026/27"
+  startDate DateTime
+  endDate   DateTime
+  isCurrent Boolean  @default(false)
+  courses   Course[]
+  createdAt DateTime @default(now())
+}
+
+model Course {
+  id         String    @id @default(cuid())
+  semester   Semester  @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+  semesterId String
+  name       String
+  ects       Int?
+  color      String    @default("#3b82f6")
+  examDate   DateTime?
+  examType   String? // "written" | "oral" | "project" | ...
+  // Kürzel/Name, wie es im TUMonline-Kalender auftaucht – zum Zuordnen importierter Termine
+  matchText  String?
+  topics     Topic[]
+  events     Event[]
+  createdAt  DateTime  @default(now())
+}
+
+model Topic {
+  id       String @id @default(cuid())
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  courseId String
+  name     String
+  // Selbsteinschätzung 1 (keine Ahnung) bis 5 (sitzt perfekt)
+  mastery  Int    @default(1)
+  // relativer Anteil am Prüfungsstoff
+  weight   Int    @default(1)
+}
+
+// ---------- Kalender ----------
+
+model CalendarSource {
+  id           String    @id @default(cuid())
+  name         String
+  url          String
+  // Standard-Kategorie für Termine aus dieser Quelle
+  category     String    @default("UNI")
+  lastSyncedAt DateTime?
+  events       Event[]
+  createdAt    DateTime  @default(now())
+}
+
+model Event {
+  id          String          @id @default(cuid())
+  title       String
+  start       DateTime
+  end         DateTime
+  allDay      Boolean         @default(false)
+  location    String?
+  description String?
+  // UNI | STUDY | HOBBY | SOCIAL | OTHER
+  category    String          @default("OTHER")
+  source      CalendarSource? @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  sourceId    String?
+  // UID (+ Startzeit) aus der ICS-Datei, damit ein erneuter Import nichts doppelt anlegt
+  externalId  String?
+  course      Course?         @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  courseId    String?
+  hobby       Hobby?          @relation(fields: [hobbyId], references: [id], onDelete: SetNull)
+  hobbyId     String?
+
+  @@unique([sourceId, externalId])
+  @@index([start])
+}
+
+// ---------- Freizeit ----------
+
+model Hobby {
+  id            String  @id @default(cuid())
+  name          String
+  // PRACTICE = flexibel üben (z. B. Instrument), FIXED = feste Termine (z. B. Vereinstraining)
+  kind          String  @default("PRACTICE")
+  currentLevel  Int     @default(1) // 1–10
+  targetLevel   Int     @default(5) // 1–10
+  weeklyMinutes Int     @default(120)
+  color         String  @default("#22c55e")
+  events        Event[]
+}
+
+model Person {
+  id       String    @id @default(cuid())
+  name     String
+  // Nur Tag und Monat werden fürs Wiederholen genutzt; Jahr optional fürs Alter
+  birthday DateTime?
+  notes    String?
+}
