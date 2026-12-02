@@ -1,6 +1,7 @@
 import { addMonths, subMonths } from "date-fns";
 import { db } from "./db";
 import { parseIcs } from "./ics";
+import { matchCourse } from "./uni";
 
 /**
  * Lädt eine Kalenderquelle (ICS-URL) neu und gleicht die Termine ab:
@@ -19,9 +20,7 @@ export async function syncSource(sourceId: string) {
   const events = parseIcs(text, subMonths(now, 6), addMonths(now, 12));
 
   // Fächer, deren Suchtext im Titel vorkommt, automatisch zuordnen
-  const courses = await db.course.findMany({ where: { matchText: { not: null } } });
-  const courseFor = (title: string) =>
-    courses.find((c) => c.matchText && title.toLowerCase().includes(c.matchText.toLowerCase()))?.id ?? null;
+  const courses = await db.course.findMany({ where: { matchText: { not: null } }, select: { id: true, matchText: true } });
 
   const seen = new Set<string>();
   for (const e of events) {
@@ -34,7 +33,7 @@ export async function syncSource(sourceId: string) {
       location: e.location ?? null,
       description: e.description ?? null,
       category: source.category,
-      courseId: courseFor(e.title),
+      courseId: matchCourse(e.title, courses),
     };
     await db.event.upsert({
       where: { sourceId_externalId: { sourceId, externalId: e.externalId } },
