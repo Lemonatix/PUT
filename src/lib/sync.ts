@@ -36,6 +36,11 @@ export async function importIcs(sourceId: string, text: string) {
   // Fächer, deren Suchtext im Titel vorkommt, automatisch zuordnen
   const courses = await db.course.findMany({ where: { matchText: { not: null } }, select: { id: true, matchText: true } });
 
+  // Ausgeblendete Reihen: neu importierte Termine mit diesem Titel gleich ausblenden
+  const hiddenTitles = new Set(
+    (await db.hiddenSeries.findMany({ where: { sourceId }, select: { title: true } })).map((h) => h.title),
+  );
+
   const seen = new Set<string>();
   for (const e of events) {
     seen.add(e.externalId);
@@ -51,7 +56,7 @@ export async function importIcs(sourceId: string, text: string) {
     };
     await db.event.upsert({
       where: { sourceId_externalId: { sourceId, externalId: e.externalId } },
-      create: { ...data, sourceId, externalId: e.externalId },
+      create: { ...data, sourceId, externalId: e.externalId, hidden: hiddenTitles.has(e.title) },
       update: data,
     });
   }
