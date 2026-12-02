@@ -6,8 +6,11 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  // Gepoolte Verbindung für die App
+  url       = env("DATABASE_URL")
+  // Direkte Verbindung für Migrationen (Neon: DATABASE_URL_UNPOOLED, von Vercel automatisch gesetzt)
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 // ---------- Uni ----------
