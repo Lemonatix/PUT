@@ -88,6 +88,8 @@ model Event {
   topicId     String?
   // true = von der automatischen Planung erzeugt (wird beim Neuplanen ersetzt)
   planned     Boolean         @default(false)
+  // true = ausgeblendet (gelöschter importierter Termin; bleibt gespeichert, damit ihn der Abgleich nicht wieder anlegt)
+  hidden      Boolean         @default(false)
 
   @@unique([sourceId, externalId])
   @@index([start])
