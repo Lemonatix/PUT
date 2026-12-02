@@ -63,6 +63,7 @@ model CalendarSource {
   category     String    @default("UNI")
   lastSyncedAt DateTime?
   events       Event[]
+  hiddenSeries HiddenSeries[]
   createdAt    DateTime  @default(now())
 }
 
@@ -93,6 +94,18 @@ model Event {
 
   @@unique([sourceId, externalId])
   @@index([start])
+}
+
+// Ausgeblendete Terminreihe, z. B. eine Übung, zu der man nicht geht.
+// Gilt für alle Termine der Quelle mit genau diesem Titel – auch für später importierte.
+model HiddenSeries {
+  id        String         @id @default(cuid())
+  source    CalendarSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  sourceId  String
+  title     String
+  createdAt DateTime       @default(now())
+
+  @@unique([sourceId, title])
 }
 
 // ---------- Planung ----------
