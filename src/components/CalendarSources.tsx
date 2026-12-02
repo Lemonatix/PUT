@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CATEGORIES } from "@/lib/categories";
+import { input } from "@/lib/ui";
 
 type Source = {
   id: string;
@@ -59,10 +60,10 @@ export default function CalendarSources() {
         </p>
       </div>
 
-      <form onSubmit={add} className="grid gap-3 rounded-lg border border-black/10 p-4 sm:grid-cols-[1fr_2fr_auto_auto] dark:border-white/10">
-        <input className="rounded border border-black/20 bg-transparent px-2 py-1.5 text-sm dark:border-white/20" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <input className="rounded border border-black/20 bg-transparent px-2 py-1.5 text-sm dark:border-white/20" placeholder="https://campus.tum.de/…/calendar.ics" value={url} onChange={(e) => setUrl(e.target.value)} required />
-        <select className="rounded border border-black/20 bg-transparent px-2 py-1.5 text-sm dark:border-white/20" value={category} onChange={(e) => setCategory(e.target.value)}>
+      <form onSubmit={add} className="grid gap-3 rounded-lg border border-black/10 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto_auto] dark:border-white/10">
+        <input className={input} placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+        <input className={input} placeholder="https://campus.tum.de/…/calendar.ics" value={url} onChange={(e) => setUrl(e.target.value)} required />
+        <select className={input} value={category} onChange={(e) => setCategory(e.target.value)}>
           {Object.entries(CATEGORIES).map(([k, c]) => (
             <option key={k} value={k}>{c.label}</option>
           ))}
