@@ -2,13 +2,13 @@ import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
+import { logout } from "./login/actions";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "PUT – Plan ur time",
   description: "Uni, Hobbys und Freunde an einem Ort planen.",
-  manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "PUT", statusBarStyle: "default" },
 };
 
@@ -34,13 +34,16 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <Link href="/" className="text-lg font-semibold tracking-tight">
               PUT <span className="font-normal text-black/50 dark:text-white/50">· Plan ur time</span>
             </Link>
-            <nav className="flex gap-4 text-sm">
+            <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               {nav.map((n) => (
                 <Link key={n.href} href={n.href} className="hover:underline">
                   {n.label}
                 </Link>
               ))}
             </nav>
+            <form action={logout} className="ml-auto">
+              <button className="text-sm text-black/50 hover:underline dark:text-white/50">Abmelden</button>
+            </form>
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
