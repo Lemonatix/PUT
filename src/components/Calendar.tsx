@@ -11,12 +11,46 @@ import { CATEGORIES, categoryColor } from "@/lib/categories";
 import { button } from "@/lib/ui";
 import { EventDetailsDialog, NewEventDialog, type EventDetails, type NewEventDraft } from "./EventDialogs";
 
+// Termin-Zwischenspeicher über Seitenwechsel hinweg (lebt, solange der Tab offen ist)
+type CacheEntry = { events: EventInput[]; json: string; at: number };
+const cache = new Map<string, CacheEntry>();
+const FRESH_MS = 2000;
+// Zuletzt angezeigte Ansicht und Woche merken, damit man beim Zurückkommen dort weitermacht
+let lastView = "timeGridWeek";
+let lastDate: Date | undefined;
+
+async function loadEvents(info: EventSourceFuncArg): Promise<CacheEntry> {
+  const qs = new URLSearchParams({ start: info.startStr, end: info.endStr });
+  const res = await fetch(`/api/events?${qs}`);
+  if (!res.ok) throw new Error("Termine konnten nicht geladen werden.");
+  const raw: (EventInput & { extendedProps: { category: string; planned?: boolean } })[] = await res.json();
+  const events = raw.map((e) => {
+    const color = (e.color as string | undefined) ?? categoryColor(e.extendedProps.category);
+    // Geplante Blöcke hell hinterlegt, damit feste Termine hervorstechen
+    return e.extendedProps.planned
+      ? {
+          ...e,
+          borderColor: color,
+          backgroundColor: `color-mix(in srgb, ${color} 22%, var(--background))`,
+          textColor: "var(--foreground)",
+        }
+      : { ...e, color };
+  });
+  const entry = { events, json: JSON.stringify(raw), at: Date.now() };
+  cache.set(`${info.startStr}|${info.endStr}`, entry);
+  return entry;
+}
+
 export default function Calendar() {
   const calendar = useRef<FullCalendar>(null);
   const [draft, setDraft] = useState<NewEventDraft | null>(null);
   const [details, setDetails] = useState<EventDetails | null>(null);
 
-  const refresh = () => calendar.current?.getApi().refetchEvents();
+  // Nach Änderungen: Zwischenspeicher leeren und neu laden
+  const refresh = () => {
+    cache.clear();
+    calendar.current?.getApi().refetchEvents();
+  };
   const newEventNow = () => {
     // Nächste volle Stunde, 1 Stunde lang
     const start = new Date();
@@ -69,29 +103,33 @@ export default function Calendar() {
         }}
         plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
         locale={deLocale}
-        initialView="timeGridWeek"
+        initialView={lastView}
+        initialDate={lastDate}
+        datesSet={(info) => {
+          lastView = info.view.type;
+          lastDate = info.view.currentStart;
+        }}
         headerToolbar={{ left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek,timeGridDay" }}
         firstDay={1}
         nowIndicator
         slotMinTime="07:00:00"
         slotMaxTime="23:00:00"
         height="auto"
-        events={async (info: EventSourceFuncArg) => {
-          const qs = new URLSearchParams({ start: info.startStr, end: info.endStr });
-          const res = await fetch(`/api/events?${qs}`);
-          const events: (EventInput & { extendedProps: { category: string; planned?: boolean } })[] = await res.json();
-          return events.map((e) => {
-            const color = (e.color as string | undefined) ?? categoryColor(e.extendedProps.category);
-            // Geplante Blöcke hell hinterlegt, damit feste Termine hervorstechen
-            return e.extendedProps.planned
-              ? {
-                  ...e,
-                  borderColor: color,
-                  backgroundColor: `color-mix(in srgb, ${color} 22%, var(--background))`,
-                  textColor: "var(--foreground)",
-                }
-              : { ...e, color };
-          });
+        events={(info: EventSourceFuncArg, success: (events: EventInput[]) => void, failure: (e: Error) => void) => {
+          const key = `${info.startStr}|${info.endStr}`;
+          const hit = cache.get(key);
+          if (hit) {
+            // Sofort die zwischengespeicherten Termine zeigen – kein leerer Kalender beim Zurückkommen.
+            success(hit.events);
+            // Im Hintergrund aktualisieren und nur bei Änderungen neu zeichnen.
+            if (Date.now() - hit.at > FRESH_MS) {
+              loadEvents(info).then((fresh) => {
+                if (fresh.json !== hit.json) calendar.current?.getApi().refetchEvents();
+              }, () => {});
+            }
+            return;
+          }
+          loadEvents(info).then((r) => success(r.events), failure);
         }}
         eventClassNames={({ event }) => (event.extendedProps.planned ? ["put-planned"] : [])}
         eventDidMount={({ event, el }) => {
