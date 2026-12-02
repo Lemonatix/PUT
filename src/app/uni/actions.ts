@@ -4,19 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { reassignImportedEvents } from "@/lib/uni";
-
-const str = (f: FormData, k: string) => {
-  const v = f.get(k);
-  return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
-};
-const num = (f: FormData, k: string) => {
-  const v = str(f, k);
-  return v === null ? null : Number(v);
-};
-const date = (f: FormData, k: string) => {
-  const v = str(f, k);
-  return v === null ? null : new Date(v); // "YYYY-MM-DD" → UTC-Mitternacht
-};
+import { date, num, str } from "@/lib/form";
 
 function refresh(courseId?: string) {
   revalidatePath("/uni");
