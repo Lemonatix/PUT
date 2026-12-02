@@ -12,6 +12,9 @@ Persönlicher Planer für Uni, Hobbys und Freunde – alles in einem Kalender.
   „Als Nächstes lernen“; Prüfungen erscheinen im Kalender
 - Hobbys: aktuelles Niveau und Ziel (1–10) → empfohlene Übungszeit pro Woche; feste Trainings
   (z. B. Verein) wiederholen sich wöchentlich im Kalender
+- Automatische Planung: verteilt Lernblöcke (mit Thema und Lernmethode) und Übungszeit für Hobbys auf die freien
+  Lücken der nächsten Tage – um Vorlesungen, Trainings und Termine herum; Fächer mit naher Prüfung haben Vorrang,
+  Warnung, wenn die Zeit bis zur Prüfung nicht reicht. Tageslimit, Blocklänge, Pausen und lernfreie Tage einstellbar
 - Freunde: Geburtstage (Jahr optional) erscheinen jährlich im Kalender, mit Erinnerung auf der Startseite
 
 ## Lokal starten
