@@ -48,6 +48,7 @@ model Topic {
   mastery  Int    @default(1)
   // relativer Anteil am Prüfungsstoff
   weight   Int    @default(1)
+  events   Event[]
 }
 
 // ---------- Kalender ----------
@@ -81,9 +82,29 @@ model Event {
   courseId    String?
   hobby       Hobby?          @relation(fields: [hobbyId], references: [id], onDelete: SetNull)
   hobbyId     String?
+  topic       Topic?          @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  topicId     String?
+  // true = von der automatischen Planung erzeugt (wird beim Neuplanen ersetzt)
+  planned     Boolean         @default(false)
 
   @@unique([sourceId, externalId])
   @@index([start])
+}
+
+// ---------- Planung ----------
+
+// Einstellungen für die automatische Planung (genau ein Datensatz mit id "default")
+model PlannerSettings {
+  id                 String @id @default("default")
+  dayStart           String @default("08:00") // frühester Beginn
+  dayEnd             String @default("22:00") // spätestes Ende
+  maxStudyMinutes    Int    @default(240) // Lernzeit pro Tag höchstens
+  studyBlockMinutes  Int    @default(90) // Länge eines Lernblocks
+  breakMinutes       Int    @default(15) // Pause nach jedem Block
+  bufferMinutes      Int    @default(15) // Puffer vor/nach festen Terminen (Wege)
+  hoursPerLevel      Float  @default(2) // Lernstunden pro Stufe und Gewicht eines Themas
+  studyFreeWeekdays  String @default("7") // z. B. "6,7" = Sa + So lernfrei
+  horizonDays        Int    @default(14) // so viele Tage im Voraus planen
 }
 
 // ---------- Freizeit ----------
