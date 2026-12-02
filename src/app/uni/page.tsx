@@ -48,7 +48,7 @@ export default async function UniPage() {
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {s.courses.map((c) => (
                 <li key={c.id}>
-                  <Link href={`/uni/${c.id}`} className={`${card} block space-y-2 p-4 hover:border-blue-500`}>
+                  <Link href={`/uni/${c.id}`} className={`${card} block space-y-2 p-4 hover:-translate-y-0.5 hover:border-blue-500 hover:shadow-md`}>
                     <div className="flex items-center gap-2">
                       <span className="size-3 shrink-0 rounded-full" style={{ background: c.color }} />
                       <span className="font-medium">{c.name}</span>
