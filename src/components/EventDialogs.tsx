@@ -155,7 +155,8 @@ const fmt = (d: Date, allDay: boolean) =>
 
 const KIND_INFO: Record<string, string> = {
   manual: "Selbst eingetragen",
-  import: "Aus deinem Kalender-Abo (z. B. TUMonline). Gelöscht wird er nur in PUT ausgeblendet und kommt beim Abgleich nicht wieder.",
+  import:
+    "Aus deinem importierten Kalender (z. B. TUMonline). Ausblenden: Der Termin verschwindet aus PUT, die Zeit gilt bei der Planung als frei. „Ganze Reihe“ blendet alle Termine mit diesem Titel aus – auch nach neuem Import.",
   planned: "Automatisch geplant. Beim nächsten „Jetzt planen“ wird neu verteilt.",
   training: "Fester Hobby-Termin – wiederholt sich jede Woche. Ändern oder löschen unter Hobbys.",
   birthday: "Geburtstag – ändern oder löschen unter Freunde.",
@@ -163,18 +164,27 @@ const KIND_INFO: Record<string, string> = {
 };
 
 export function EventDetailsDialog({ event, onClose, onDeleted }: { event: EventDetails | null; onClose: () => void; onDeleted: () => void }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   if (!event) return <Dialog open={false} onClose={onClose} title="">{null}</Dialog>;
-  const deletable = ["manual", "import", "planned"].includes(event.kind);
+  const imported = event.kind === "import";
+  const deletable = ["manual", "planned"].includes(event.kind);
 
-  async function remove() {
-    if (!event || !confirm(`„${event.title}“ löschen?`)) return;
-    setBusy(true);
-    const res = await fetch(`/api/events/${event.id}`, { method: "DELETE" });
-    setBusy(false);
+  async function remove(series: boolean) {
+    if (!event) return;
+    const question = series
+      ? `Alle Termine „${event.title}“ ausblenden – auch künftige? Unter Einstellungen kannst du sie wieder einblenden.`
+      : imported
+        ? `Diesen Termin „${event.title}“ ausblenden?`
+        : `„${event.title}“ löschen?`;
+    if (!confirm(question)) return;
+    setBusy(series ? "series" : "one");
+    const res = await fetch(`/api/events/${event.id}${series ? "?series=1" : ""}`, { method: "DELETE" });
+    setBusy(null);
     if (res.ok) onDeleted();
-    else alert("Löschen fehlgeschlagen.");
+    else alert("Das hat nicht geklappt.");
   }
+
+  const secondary = "rounded border px-3 py-1.5 text-sm transition active:scale-95 disabled:opacity-50";
 
   return (
     <Dialog open onClose={onClose} title={event.title}>
@@ -192,12 +202,22 @@ export function EventDetailsDialog({ event, onClose, onDeleted }: { event: Event
         {event.description && <dd className="whitespace-pre-line text-black/70 dark:text-white/70">{event.description}</dd>}
       </dl>
       <p className="text-xs text-black/50 dark:text-white/50">{KIND_INFO[event.kind]}</p>
-      <div className="flex items-center justify-end gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         {event.link && (
-          <Link href={event.link} className="text-sm text-blue-600 hover:underline">Öffnen →</Link>
+          <Link href={event.link} className="mr-auto text-sm text-blue-600 hover:underline">Öffnen →</Link>
+        )}
+        {imported && (
+          <>
+            <button type="button" disabled={busy !== null} onClick={() => remove(false)} className={`${secondary} border-black/20 dark:border-white/20`}>
+              {busy === "one" ? "…" : "Nur diesen ausblenden"}
+            </button>
+            <button type="button" disabled={busy !== null} onClick={() => remove(true)} className={`${secondary} border-red-600 text-red-600`}>
+              {busy === "series" ? "…" : "Ganze Reihe ausblenden"}
+            </button>
+          </>
         )}
         {deletable && (
-          <button type="button" disabled={busy} onClick={remove} className="rounded border border-red-600 px-3 py-1.5 text-sm text-red-600 disabled:opacity-50">
+          <button type="button" disabled={busy !== null} onClick={() => remove(false)} className={`${secondary} border-red-600 text-red-600`}>
             {busy ? "Lösche…" : "Löschen"}
           </button>
         )}
