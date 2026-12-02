@@ -89,21 +89,42 @@ model Event {
 // ---------- Freizeit ----------
 
 model Hobby {
-  id            String  @id @default(cuid())
-  name          String
+  id             String          @id @default(cuid())
+  name           String
   // PRACTICE = flexibel üben (z. B. Instrument), FIXED = feste Termine (z. B. Vereinstraining)
-  kind          String  @default("PRACTICE")
-  currentLevel  Int     @default(1) // 1–10
-  targetLevel   Int     @default(5) // 1–10
-  weeklyMinutes Int     @default(120)
-  color         String  @default("#22c55e")
-  events        Event[]
+  kind           String          @default("PRACTICE")
+  currentLevel   Int             @default(1) // 1–10
+  targetLevel    Int             @default(5) // 1–10
+  // Zusätzliche flexible Übungszeit pro Woche (zusätzlich zu festen Terminen)
+  weeklyMinutes  Int             @default(120)
+  // Wie lang eine Übungseinheit sein soll, z. B. 30 min Klavier
+  sessionMinutes Int             @default(30)
+  color          String          @default("#16a34a")
+  schedules      HobbySchedule[]
+  events         Event[]
+  createdAt      DateTime        @default(now())
+}
+
+// Wöchentlich wiederkehrender fester Termin, z. B. Training Di 18:00–19:30
+model HobbySchedule {
+  id        String  @id @default(cuid())
+  hobby     Hobby   @relation(fields: [hobbyId], references: [id], onDelete: Cascade)
+  hobbyId   String
+  weekday   Int // 1 = Montag … 7 = Sonntag
+  startTime String // "18:00" (Ortszeit)
+  endTime   String // "19:30"
+  location  String?
 }
 
 model Person {
-  id       String    @id @default(cuid())
-  name     String
-  // Nur Tag und Monat werden fürs Wiederholen genutzt; Jahr optional fürs Alter
-  birthday DateTime?
-  notes    String?
+  id           String   @id @default(cuid())
+  name         String
+  // Geburtstag getrennt gespeichert, damit das Jahr optional sein kann
+  birthDay     Int? // 1–31
+  birthMonth   Int? // 1–12
+  birthYear    Int?
+  // So viele Tage vorher wird der Geburtstag als „bald“ angezeigt
+  reminderDays Int      @default(7)
+  notes        String?
+  createdAt    DateTime @default(now())
 }
