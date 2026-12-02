@@ -33,16 +33,23 @@ export default function Header() {
         <Link href="/" className="text-lg font-semibold tracking-tight">
           PUT <span className="hidden font-normal text-black/50 sm:inline dark:text-white/50">· Plan ur time</span>
         </Link>
-        <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          {nav.map((n) => (
+        <nav className="flex flex-wrap gap-x-1 gap-y-1 text-sm">
+          {nav.map((n) => {
+            const active = n.href === "/" ? pathname === "/" : pathname.startsWith(n.href);
+            return (
             <Link
               key={n.href}
               href={n.href}
-              className={`hover:underline ${pathname === n.href ? "font-semibold" : ""}`}
+              className={`rounded-md px-2 py-1 ${
+                active
+                  ? "bg-blue-600/10 font-semibold text-blue-700 dark:bg-blue-400/15 dark:text-blue-300"
+                  : "hover:bg-black/5 dark:hover:bg-white/10"
+              }`}
             >
               {n.label}
             </Link>
-          ))}
+            );
+          })}
         </nav>
         <button
           type="button"
