@@ -79,7 +79,13 @@ export async function GET(req: Request) {
       end: e.end,
       allDay: e.allDay,
       color: e.course?.color ?? e.hobby?.color ?? undefined,
-      extendedProps: { category: e.category, location: e.location, course: e.course?.name },
+      extendedProps: {
+        category: e.category,
+        location: e.location,
+        course: e.course?.name,
+        planned: e.planned,
+        description: e.description,
+      },
     })),
   ]);
 }
