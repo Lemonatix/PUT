@@ -42,7 +42,7 @@ export async function runPlanner(now = new Date()) {
   const rangeStart = toInstant(today, 0);
   const rangeEnd = toInstant(endDay, 0);
   const events = await db.event.findMany({
-    where: { allDay: false, start: { lt: rangeEnd }, end: { gt: rangeStart } },
+    where: { allDay: false, hidden: false, start: { lt: rangeEnd }, end: { gt: rangeStart } },
     select: { start: true, end: true },
   });
   for (const e of events) {
