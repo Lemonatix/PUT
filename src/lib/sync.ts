@@ -3,18 +3,32 @@ import { db } from "./db";
 import { parseIcs } from "./ics";
 import { matchCourse } from "./uni";
 
+/** Quellen aus einer hochgeladenen Datei haben statt einer URL "upload:<Dateiname>". */
+export const UPLOAD_PREFIX = "upload:";
+
 /**
- * Lädt eine Kalenderquelle (ICS-URL) neu und gleicht die Termine ab:
- * neue werden angelegt, geänderte aktualisiert, entfallene gelöscht.
+ * Lädt eine Kalenderquelle (ICS-URL) neu und gleicht die Termine ab.
  */
 export async function syncSource(sourceId: string) {
   const source = await db.calendarSource.findUniqueOrThrow({ where: { id: sourceId } });
+  if (source.url.startsWith(UPLOAD_PREFIX)) {
+    throw new Error("Dieser Kalender wurde als Datei hochgeladen – bitte die neue ICS-Datei hochladen.");
+  }
 
   // TUMonline liefert webcal://-Links – für fetch auf https umstellen
   const url = source.url.replace(/^webcal:\/\//i, "https://");
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) throw new Error(`Kalender konnte nicht geladen werden (HTTP ${res.status})`);
-  const text = await res.text();
+  return importIcs(sourceId, await res.text());
+}
+
+/**
+ * Gleicht die Termine einer Quelle mit dem Inhalt einer ICS-Datei ab:
+ * neue werden angelegt, geänderte aktualisiert, entfallene gelöscht.
+ */
+export async function importIcs(sourceId: string, text: string) {
+  const source = await db.calendarSource.findUniqueOrThrow({ where: { id: sourceId } });
+  if (!text.includes("BEGIN:VCALENDAR")) throw new Error("Das ist keine gültige ICS-Kalenderdatei.");
 
   const now = new Date();
   const events = parseIcs(text, subMonths(now, 6), addMonths(now, 12));
