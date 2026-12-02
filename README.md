@@ -10,7 +10,9 @@ Persönlicher Planer für Uni, Hobbys und Freunde – alles in einem Kalender.
   Suchtext (z. B. Modulnummer) automatisch dem Fach zugeordnet
 - Themen pro Fach mit Selbsteinschätzung (1–5) und Gewicht → Fortschritt, Lernmethode pro Thema und
   „Als Nächstes lernen“; Prüfungen erscheinen im Kalender
-- Datenmodell für Hobbys und Geburtstage (Oberfläche folgt)
+- Hobbys: aktuelles Niveau und Ziel (1–10) → empfohlene Übungszeit pro Woche; feste Trainings
+  (z. B. Verein) wiederholen sich wöchentlich im Kalender
+- Freunde: Geburtstage (Jahr optional) erscheinen jährlich im Kalender, mit Erinnerung auf der Startseite
 
 ## Lokal starten
 
