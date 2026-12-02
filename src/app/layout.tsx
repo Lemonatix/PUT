@@ -18,6 +18,7 @@ export const viewport: Viewport = {
 
 const nav = [
   { href: "/", label: "Kalender" },
+  { href: "/uni", label: "Uni" },
   { href: "/einstellungen", label: "Einstellungen" },
 ];
 
