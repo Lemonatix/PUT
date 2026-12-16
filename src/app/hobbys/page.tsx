@@ -1,3 +1,4 @@
+import SubmitButton from "@/components/SubmitButton";
 import { db } from "@/lib/db";
 import {
   formatMinutes,
@@ -9,7 +10,7 @@ import {
   suggestedWeeklyMinutes,
   WEEKDAYS,
 } from "@/lib/leisure";
-import { button, card, input, muted } from "@/lib/ui";
+import { card, input, muted } from "@/lib/ui";
 import ConfirmButton from "@/components/ConfirmButton";
 import HobbyFields from "@/components/HobbyFields";
 import { addSchedule, createHobby, deleteHobby, deleteSchedule, markWorkedToday, updateHobby } from "./actions";
@@ -132,7 +133,7 @@ export default async function HobbysPage() {
                 <form action={updateHobby.bind(null, h.id)} className="mt-3 space-y-3">
                   <HobbyFields hobby={h} />
                   <div className="flex items-center gap-4">
-                    <button className={button}>Speichern</button>
+                    <SubmitButton>Speichern</SubmitButton>
                     <ConfirmButton action={deleteHobby.bind(null, h.id)} question={`Hobby „${h.name}“ löschen?`}>
                       Löschen
                     </ConfirmButton>
@@ -148,7 +149,7 @@ export default async function HobbysPage() {
         <summary className="cursor-pointer text-sm font-medium">+ Hobby hinzufügen</summary>
         <form action={createHobby} className="mt-4 space-y-4">
           <HobbyFields />
-          <button className={button}>Hobby anlegen</button>
+          <SubmitButton>Hobby anlegen</SubmitButton>
         </form>
       </details>
     </div>

@@ -1,7 +1,8 @@
+import SubmitButton from "@/components/SubmitButton";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { COURSE_STATUS, courseProgress, ectsSummary, examLabel, formatDate, formatGrade, gradeAverage, isDone } from "@/lib/uni";
-import { button, card, input, muted } from "@/lib/ui";
+import { card, input, muted } from "@/lib/ui";
 import ProgressBar from "@/components/ProgressBar";
 import ConfirmButton from "@/components/ConfirmButton";
 import CourseFields from "@/components/CourseFields";
@@ -83,7 +84,7 @@ export default async function UniPage() {
                 <input name="degreeEcts" type="number" min={1} defaultValue={settings.degreeEcts} className={input} />
               </label>
               <div className="sm:col-span-5">
-                <button className={button}>Speichern</button>
+                <SubmitButton>Speichern</SubmitButton>
               </div>
             </form>
           </details>
@@ -146,7 +147,7 @@ export default async function UniPage() {
               <summary className="cursor-pointer text-sm font-medium">+ Fach hinzufügen</summary>
               <form action={createCourse.bind(null, s.id)} className="mt-4 space-y-4">
                 <CourseFields />
-                <button className={button}>Fach anlegen</button>
+                <SubmitButton>Fach anlegen</SubmitButton>
               </form>
             </details>
           </section>
@@ -172,7 +173,7 @@ export default async function UniPage() {
             <input name="isCurrent" type="checkbox" defaultChecked /> aktuelles Semester
           </label>
           <div className="sm:col-span-3">
-            <button className={button}>Semester anlegen</button>
+            <SubmitButton>Semester anlegen</SubmitButton>
           </div>
         </form>
       </details>

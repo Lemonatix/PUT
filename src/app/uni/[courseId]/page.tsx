@@ -1,9 +1,10 @@
+import SubmitButton from "@/components/SubmitButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { differenceInCalendarDays } from "date-fns";
 import { db } from "@/lib/db";
 import { COURSE_STATUS, courseProgress, examLabel, formatDate, formatGrade, MASTERY_LEVELS, studyMethod } from "@/lib/uni";
-import { button, card, input, muted } from "@/lib/ui";
+import { card, input, muted } from "@/lib/ui";
 import ProgressBar from "@/components/ProgressBar";
 import TopicRow from "@/components/TopicRow";
 import CourseFields from "@/components/CourseFields";
@@ -114,7 +115,7 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
               <option key={l.value} value={l.value}>{l.value} – {l.label}</option>
             ))}
           </select>
-          <button className={button}>Hinzufügen</button>
+          <SubmitButton>Hinzufügen</SubmitButton>
         </form>
         <details className={`${card} p-4`} open={course.topics.length === 0}>
           <summary className="cursor-pointer text-sm font-medium">Mehrere Themen als Liste einfügen</summary>
@@ -142,7 +143,7 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
                   ))}
                 </select>
               </label>
-              <button className={button}>Themen hinzufügen</button>
+              <SubmitButton>Themen hinzufügen</SubmitButton>
             </div>
           </form>
         </details>
@@ -153,7 +154,7 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
         <form action={updateCourse.bind(null, course.id)} className="mt-4 space-y-4">
           <CourseFields course={course} />
           <div className="flex items-center gap-4">
-            <button className={button}>Speichern</button>
+            <SubmitButton>Speichern</SubmitButton>
             <ConfirmButton action={deleteCourse.bind(null, course.id)} question={`Fach „${course.name}“ mit allen Themen löschen?`}>
               Fach löschen
             </ConfirmButton>

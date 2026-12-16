@@ -1,6 +1,7 @@
+import SubmitButton from "@/components/SubmitButton";
 import { getSettings } from "@/lib/planner/run";
 import { WEEKDAYS } from "@/lib/leisure";
-import { button, card, input, muted } from "@/lib/ui";
+import { card, input, muted } from "@/lib/ui";
 import PlanButton from "@/components/PlanButton";
 import { saveSettings } from "./actions";
 
@@ -72,7 +73,7 @@ export default async function PlanungPage() {
             </div>
           </fieldset>
           <div className="sm:col-span-3">
-            <button className={button}>Einstellungen speichern</button>
+            <SubmitButton>Einstellungen speichern</SubmitButton>
           </div>
         </form>
       </details>

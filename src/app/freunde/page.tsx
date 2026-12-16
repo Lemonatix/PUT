@@ -1,6 +1,7 @@
+import SubmitButton from "@/components/SubmitButton";
 import { db } from "@/lib/db";
 import { formatYmd, nextBirthday } from "@/lib/leisure";
-import { button, card, muted } from "@/lib/ui";
+import { card, muted } from "@/lib/ui";
 import ConfirmButton from "@/components/ConfirmButton";
 import PersonFields from "@/components/PersonFields";
 import { createPerson, deletePerson, updatePerson } from "./actions";
@@ -49,7 +50,7 @@ export default async function FreundePage() {
                 <form action={updatePerson.bind(null, p.id)} className="mt-4 space-y-3">
                   <PersonFields person={p} />
                   <div className="flex items-center gap-4">
-                    <button className={button}>Speichern</button>
+                    <SubmitButton>Speichern</SubmitButton>
                     <ConfirmButton action={deletePerson.bind(null, p.id)} question={`„${p.name}“ löschen?`}>
                       Löschen
                     </ConfirmButton>
@@ -65,7 +66,7 @@ export default async function FreundePage() {
         <summary className="cursor-pointer text-sm font-medium">+ Person hinzufügen</summary>
         <form action={createPerson} className="mt-4 space-y-4">
           <PersonFields />
-          <button className={button}>Speichern</button>
+          <SubmitButton>Speichern</SubmitButton>
         </form>
       </details>
     </div>
