@@ -42,35 +42,60 @@ function Dialog({ open, onClose, title, children }: { open: boolean; onClose: ()
   );
 }
 
-// ---------- Neuer Termin ----------
+// ---------- Termin-Formular (Anlegen und Bearbeiten) ----------
 
 export type NewEventDraft = { start: Date; end: Date; allDay: boolean };
 
 type Conflict = { title: string; start: string; end: string; kind: string };
 
+type EventValues = {
+  title: string;
+  start: Date;
+  end: Date;
+  allDay: boolean;
+  category: string;
+  location: string;
+  description: string;
+  tentative: boolean;
+};
+
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 const dayLabel = (iso: string) => new Date(iso).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
 
-export function NewEventDialog({ draft, onClose, onSaved }: { draft: NewEventDraft | null; onClose: () => void; onSaved: () => void }) {
-  const [allDay, setAllDay] = useState(false);
+/** Liste der Überschneidungen, die der Server gemeldet hat. */
+export function ConflictList({ conflicts }: { conflicts: Conflict[] }) {
+  return (
+    <div role="alert" className="rounded border border-amber-500/60 bg-amber-500/10 p-3 text-sm">
+      <p className="font-medium">Überschneidet sich mit:</p>
+      <ul className="mt-1 list-disc pl-5">
+        {conflicts.map((c, i) => (
+          <li key={i}>
+            {c.title} <span className="text-black/55 dark:text-white/55">({dayLabel(c.start)}, {hm(c.start)}–{hm(c.end)})</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Formular für einen Termin. Ohne `eventId` wird ein neuer Termin angelegt (POST),
+ * mit `eventId` der bestehende geändert (PATCH).
+ */
+function EventForm({ initial, eventId, onCancel, onSaved }: { initial: EventValues; eventId?: string; onCancel: () => void; onSaved: () => void }) {
+  const [allDay, setAllDay] = useState(initial.allDay);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // Überschneidungen, die der Server gemeldet hat – nächster Klick speichert trotzdem
   const [conflicts, setConflicts] = useState<Conflict[] | null>(null);
 
-  useEffect(() => {
-    if (draft) {
-      setAllDay(draft.allDay);
-      setError(null);
-      setConflicts(null);
-    }
-  }, [draft]);
-
-  if (!draft) return <Dialog open={false} onClose={onClose} title="">{null}</Dialog>;
-
-  // Ganztägig: FullCalendar liefert das Ende exklusiv, im Formular zeigen wir den letzten Tag
-  const startDefault = draft.allDay ? toDate(draft.start) : toDateTime(draft.start);
-  const endDefault = draft.allDay ? toDate(addDays(draft.end, -1)) : toDateTime(draft.end);
+  // Ganztägig: das Ende ist exklusiv, im Formular zeigen wir den letzten Tag
+  const startDefault = allDay ? toDate(initial.start) : initial.allDay ? `${toDate(initial.start)}T09:00` : toDateTime(initial.start);
+  const endDefault = allDay
+    ? toDate(initial.allDay ? addDays(initial.end, -1) : initial.end)
+    : initial.allDay
+      ? `${toDate(addDays(initial.end, -1))}T10:00`
+      : toDateTime(initial.end);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -82,9 +107,8 @@ export function NewEventDialog({ draft, onClose, onSaved }: { draft: NewEventDra
     const end = allDay ? addDays(new Date(`${endStr.slice(0, 10)}T00:00`), 1) : new Date(endStr);
     setSaving(true);
     setError(null);
-    const force = conflicts !== null;
-    const res = await fetch("/api/events", {
-      method: "POST",
+    const res = await fetch(eventId ? `/api/events/${eventId}` : "/api/events", {
+      method: eventId ? "PATCH" : "POST",
       body: JSON.stringify({
         title: f.get("title"),
         category: f.get("category"),
@@ -92,93 +116,97 @@ export function NewEventDialog({ draft, onClose, onSaved }: { draft: NewEventDra
         description: f.get("description"),
         tentative: f.get("tentative") === "on",
         allDay,
-        force,
+        force: conflicts !== null,
         start: start.toISOString(),
         end: end.toISOString(),
       }),
     });
     setSaving(false);
     if (res.status === 409) return setConflicts((await res.json()).conflicts ?? []);
-    if (!res.ok) return setError((await res.json()).error ?? "Speichern fehlgeschlagen.");
+    if (!res.ok) return setError((await res.json().catch(() => ({}))).error ?? "Speichern fehlgeschlagen.");
     onSaved();
   }
 
   return (
-    <Dialog open onClose={onClose} title="Neuer Termin">
-      {/* key: Formular bei jedem neuen Entwurf / Umschalten von "ganztägig" neu aufbauen */}
-      <form
-        key={`${startDefault}-${allDay}`}
-        onSubmit={submit}
-        // Zeit geändert → alte Warnung gilt nicht mehr
-        onChange={(e) => {
-          const name = (e.target as unknown as HTMLInputElement).name;
-          if (name === "start" || name === "end") setConflicts(null);
-        }}
-        className="grid gap-3"
-      >
+    // key: Zeitfelder beim Umschalten von "ganztägig" neu aufbauen
+    <form
+      key={String(allDay)}
+      onSubmit={submit}
+      // Zeit geändert → alte Warnung gilt nicht mehr
+      onChange={(e) => {
+        const name = (e.target as unknown as HTMLInputElement).name;
+        if (name === "start" || name === "end") setConflicts(null);
+      }}
+      className="grid gap-3"
+    >
+      <label className="grid gap-1 text-sm">
+        Titel
+        <input name="title" required autoFocus={!eventId} defaultValue={initial.title} className={input} />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
+        Ganztägig
+      </label>
+      <div className="grid grid-cols-2 gap-3">
         <label className="grid gap-1 text-sm">
-          Titel
-          <input name="title" required autoFocus className={input} />
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
-          Ganztägig
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="grid gap-1 text-sm">
-            Beginn
-            <input name="start" required type={allDay ? "date" : "datetime-local"} defaultValue={allDay ? startDefault.slice(0, 10) : startDefault.length === 10 ? `${startDefault}T09:00` : startDefault} className={input} />
-          </label>
-          <label className="grid gap-1 text-sm">
-            Ende
-            <input name="end" required type={allDay ? "date" : "datetime-local"} defaultValue={allDay ? endDefault.slice(0, 10) : endDefault.length === 10 ? `${endDefault}T10:00` : endDefault} className={input} />
-          </label>
-        </div>
-        <label className="grid gap-1 text-sm">
-          Kategorie
-          <select name="category" defaultValue="OTHER" className={input}>
-            {Object.entries(CATEGORIES).map(([k, c]) => (
-              <option key={k} value={k}>{c.label}</option>
-            ))}
-          </select>
+          Beginn
+          <input name="start" required type={allDay ? "date" : "datetime-local"} defaultValue={startDefault} className={input} />
         </label>
         <label className="grid gap-1 text-sm">
-          Ort (optional)
-          <input name="location" className={input} />
+          Ende
+          <input name="end" required type={allDay ? "date" : "datetime-local"} defaultValue={endDefault} className={input} />
         </label>
-        <label className="grid gap-1 text-sm">
-          Notiz (optional)
-          <textarea name="description" rows={2} className={input} />
-        </label>
-        <label className="flex items-start gap-2 text-sm">
-          <input name="tentative" type="checkbox" className="mt-1" />
-          <span>
-            Vorläufig
-            <span className="block text-xs text-black/50 dark:text-white/50">
-              Noch nicht sicher, z. B. „wahrscheinlich gegen 14:30“. Wird gestrichelt angezeigt.
-            </span>
+      </div>
+      <label className="grid gap-1 text-sm">
+        Kategorie
+        <select name="category" defaultValue={initial.category} className={input}>
+          {Object.entries(CATEGORIES).map(([k, c]) => (
+            <option key={k} value={k}>{c.label}</option>
+          ))}
+        </select>
+      </label>
+      <label className="grid gap-1 text-sm">
+        Ort (optional)
+        <input name="location" defaultValue={initial.location} className={input} />
+      </label>
+      <label className="grid gap-1 text-sm">
+        Notiz (optional)
+        <textarea name="description" rows={2} defaultValue={initial.description} className={input} />
+      </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input name="tentative" type="checkbox" defaultChecked={initial.tentative} className="mt-1" />
+        <span>
+          Vorläufig
+          <span className="block text-xs text-black/50 dark:text-white/50">
+            Noch nicht sicher, z. B. „wahrscheinlich gegen 14:30“. Wird gestrichelt angezeigt.
           </span>
-        </label>
-        {conflicts && (
-          <div role="alert" className="rounded border border-amber-500/60 bg-amber-500/10 p-3 text-sm">
-            <p className="font-medium">Überschneidet sich mit:</p>
-            <ul className="mt-1 list-disc pl-5">
-              {conflicts.map((c, i) => (
-                <li key={i}>
-                  {c.title} <span className="text-black/55 dark:text-white/55">({dayLabel(c.start)}, {hm(c.start)}–{hm(c.end)})</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="text-sm hover:underline">Abbrechen</button>
-          <button disabled={saving} className={button}>
-            {saving ? "Speichere…" : conflicts ? "Trotzdem speichern" : "Speichern"}
-          </button>
-        </div>
-      </form>
+        </span>
+      </label>
+      {conflicts && <ConflictList conflicts={conflicts} />}
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      <div className="flex justify-end gap-3">
+        <button type="button" onClick={onCancel} className="text-sm hover:underline">Abbrechen</button>
+        <button disabled={saving} className={button}>
+          {saving ? "Speichere…" : conflicts ? "Trotzdem speichern" : "Speichern"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+// ---------- Neuer Termin ----------
+
+export function NewEventDialog({ draft, onClose, onSaved }: { draft: NewEventDraft | null; onClose: () => void; onSaved: () => void }) {
+  if (!draft) return <Dialog open={false} onClose={onClose} title="">{null}</Dialog>;
+  return (
+    <Dialog open onClose={onClose} title="Neuer Termin">
+      {/* key: bei jedem neuen Entwurf ein frisches Formular */}
+      <EventForm
+        key={`${draft.start.getTime()}-${draft.end.getTime()}-${draft.allDay}`}
+        initial={{ ...draft, title: "", category: "OTHER", location: "", description: "", tentative: false }}
+        onCancel={onClose}
+        onSaved={onSaved}
+      />
     </Dialog>
   );
 }
@@ -196,16 +224,17 @@ export type EventDetails = {
   description?: string;
   link?: string;
   tentative?: boolean;
+  category?: string;
 };
 
 const fmt = (d: Date, allDay: boolean) =>
   d.toLocaleString("de-DE", allDay ? { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" } : { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 const KIND_INFO: Record<string, string> = {
-  manual: "Selbst eingetragen",
+  manual: "Selbst eingetragen.",
   import:
-    "Aus deinem importierten Kalender (z. B. TUMonline). Ausblenden: Der Termin verschwindet aus PUT, die Zeit gilt bei der Planung als frei. „Ganze Reihe“ blendet alle Termine mit diesem Titel aus – auch nach neuem Import.",
-  planned: "Automatisch geplant. Beim nächsten „Jetzt planen“ wird neu verteilt.",
+    "Aus deinem importierten Kalender (z. B. TUMonline) – ändern geht hier nicht, der nächste Abgleich würde es überschreiben. Ausblenden: Der Termin verschwindet aus PUT, die Zeit gilt bei der Planung als frei. „Ganze Reihe“ blendet alle Termine mit diesem Titel aus – auch nach neuem Import.",
+  planned: "Automatisch geplant. Beim nächsten „Jetzt planen“ wird neu verteilt – außer du änderst den Block, dann bleibt er fest.",
   training: "Fester Hobby-Termin – wiederholt sich jede Woche. Ändern oder löschen unter Hobbys.",
   birthday: "Geburtstag – ändern oder löschen unter Freunde.",
   exam: "Prüfungstermin des Fachs – ändern unter Uni.",
@@ -213,7 +242,33 @@ const KIND_INFO: Record<string, string> = {
 
 export function EventDetailsDialog({ event, onClose, onDeleted }: { event: EventDetails | null; onClose: () => void; onDeleted: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  // Neuer Termin geöffnet → wieder in der Ansicht starten
+  useEffect(() => setEditing(false), [event]);
   if (!event) return <Dialog open={false} onClose={onClose} title="">{null}</Dialog>;
+  const editable = (event.kind === "manual" || event.kind === "planned") && event.start && event.end;
+
+  if (editing && editable) {
+    return (
+      <Dialog open onClose={onClose} title="Termin bearbeiten">
+        <EventForm
+          eventId={event.id}
+          initial={{
+            title: event.title,
+            start: event.start!,
+            end: event.end!,
+            allDay: event.allDay,
+            category: event.category ?? "OTHER",
+            location: event.location ?? "",
+            description: event.description ?? "",
+            tentative: !!event.tentative,
+          }}
+          onCancel={() => setEditing(false)}
+          onSaved={onDeleted}
+        />
+      </Dialog>
+    );
+  }
 
   async function setTentative(tentative: boolean) {
     if (!event) return;
@@ -284,6 +339,16 @@ export function EventDetailsDialog({ event, onClose, onDeleted }: { event: Event
             className={`${secondary} border-black/20 dark:border-white/20`}
           >
             {busy === "tentative" ? "…" : event.tentative ? "Steht fest" : "Als vorläufig markieren"}
+          </button>
+        )}
+        {editable && (
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => setEditing(true)}
+            className={`${secondary} border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400`}
+          >
+            Bearbeiten
           </button>
         )}
         {deletable && (

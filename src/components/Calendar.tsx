@@ -5,7 +5,7 @@ import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import deLocale from "@fullcalendar/core/locales/de";
-import type { EventInput, EventSourceFuncArg } from "@fullcalendar/core";
+import type { EventChangeArg, EventInput, EventSourceFuncArg } from "@fullcalendar/core";
 import { useRef, useState } from "react";
 import { CATEGORIES, categoryColor } from "@/lib/categories";
 import { mergeDuplicates, shortTitle } from "@/lib/calendarDisplay";
@@ -29,7 +29,15 @@ async function loadEvents(info: EventSourceFuncArg): Promise<CacheEntry> {
     const color = (e.color as string | undefined) ?? categoryColor(e.extendedProps.category);
     // Lange TUMonline-Titel kürzen; der volle Titel bleibt für Tooltip und Dialog erhalten
     const full = e.title ?? "";
-    e = { ...e, title: e.extendedProps.kind === "import" ? shortTitle(full) : full, extendedProps: { ...e.extendedProps, fullTitle: full } };
+    // Nur eigene und geplante Termine lassen sich ziehen; importierte, Trainings, Prüfungen usw. nicht
+    const kind = e.extendedProps.kind ?? "manual";
+    const editable = kind === "manual" || kind === "planned";
+    e = {
+      ...e,
+      title: kind === "import" ? shortTitle(full) : full,
+      editable,
+      extendedProps: { ...e.extendedProps, fullTitle: full },
+    };
     // Geplante Blöcke hell hinterlegt, damit feste Termine hervorstechen
     return e.extendedProps.planned
       ? {
@@ -55,6 +63,33 @@ export default function Calendar() {
     cache.clear();
     calendar.current?.getApi().refetchEvents();
   };
+  // Termin gezogen oder in der Länge geändert → speichern, bei Überschneidung nachfragen
+  const moveEvent = async (info: EventChangeArg) => {
+    const ev = info.event;
+    const start = ev.start!;
+    const end = ev.end ?? new Date(start.getTime() + (ev.allDay ? 86_400_000 : 3_600_000));
+    const send = (force: boolean) =>
+      fetch(`/api/events/${ev.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ start: start.toISOString(), end: end.toISOString(), allDay: ev.allDay, force }),
+      });
+    let res = await send(false);
+    if (res.status === 409) {
+      const { conflicts } = (await res.json()) as { conflicts: { title: string }[] };
+      const list = conflicts.map((c) => `• ${c.title}`).join("\n");
+      if (!confirm(`„${ev.extendedProps.fullTitle ?? ev.title}“ überschneidet sich dann mit:\n${list}\n\nTrotzdem verschieben?`)) {
+        return info.revert();
+      }
+      res = await send(true);
+    }
+    if (!res.ok) {
+      info.revert();
+      alert((await res.json().catch(() => ({}))).error ?? "Verschieben hat nicht geklappt.");
+      return;
+    }
+    refresh();
+  };
+
   const newEventNow = () => {
     // Nächste volle Stunde, 1 Stunde lang
     const start = new Date();
@@ -84,7 +119,8 @@ export default function Calendar() {
         <button type="button" onClick={newEventNow} className={button}>+ Termin</button>
       </div>
       <p className="text-xs text-black/50 dark:text-white/50">
-        Tipp: Im Kalender einen Zeitraum ziehen, um dort einen Termin anzulegen. Auf einen Termin klicken, um ihn anzusehen oder zu löschen.
+        Tipp: Im Kalender einen Zeitraum ziehen, um dort einen Termin anzulegen. Auf einen Termin klicken, um ihn anzusehen, zu
+        bearbeiten oder zu löschen. Eigene Termine kannst du auch direkt verschieben oder am unteren Rand länger ziehen.
       </p>
       <FullCalendar
         ref={calendar}
@@ -108,6 +144,7 @@ export default function Calendar() {
             description: e.extendedProps.description ?? undefined,
             link: e.extendedProps.link,
             tentative: e.extendedProps.tentative,
+            category: e.extendedProps.category,
           });
         }}
         plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
@@ -125,6 +162,10 @@ export default function Calendar() {
         slotMaxTime="23:00:00"
         // Gleichzeitige Termine nebeneinander statt übereinander; ab 4 parallelen ein „+ mehr“
         slotEventOverlap={false}
+        // Eigene Termine verschieben und in der Länge ändern (pro Termin über `editable` freigegeben)
+        eventDrop={moveEvent}
+        eventResize={moveEvent}
+        snapDuration="00:15:00"
         eventMaxStack={3}
         moreLinkContent={(arg) => `+${arg.num}`}
         eventMinHeight={22}
