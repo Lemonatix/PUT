@@ -25,11 +25,9 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
   if (!course) notFound();
 
   const progress = courseProgress(course.topics);
-  // Nach einer nicht bestandenen Prüfung zählt der Wiederholungstermin
-  const nextExam =
-    course.status === "FAILED" || (course.examDate && course.retakeDate && differenceInCalendarDays(course.examDate, new Date()) < 0)
-      ? course.retakeDate
-      : course.examDate;
+  // Nach einer nicht bestandenen oder schon vergangenen Prüfung zählt der Wiederholungstermin – falls es einen gibt
+  const examPast = course.examDate ? differenceInCalendarDays(course.examDate, new Date()) < 0 : false;
+  const nextExam = course.retakeDate && (course.status === "FAILED" || examPast) ? course.retakeDate : course.examDate;
   const daysLeft = nextExam ? differenceInCalendarDays(nextExam, new Date()) : null;
   const status = COURSE_STATUS[course.status] ?? COURSE_STATUS.OPEN;
   // Schwächste Themen mit hohem Gewicht zuerst: Lücke × Gewicht

@@ -43,6 +43,27 @@ body {
   font-weight: 600;
 }
 
+/* Termine in der Wochenansicht: kompakter Text, damit nebeneinanderliegende Termine lesbar bleiben */
+.fc .fc-timegrid-slot {
+  height: 2.1em;
+}
+.fc .fc-timegrid-event .fc-event-main {
+  padding: 1px 3px;
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+.fc .fc-timegrid-event .fc-event-time {
+  font-size: 0.7rem;
+  opacity: 0.85;
+}
+.fc .fc-timegrid-event .fc-event-title {
+  overflow-wrap: anywhere;
+}
+.fc .fc-timegrid-more-link {
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
 /* Automatisch geplante Blöcke: hell hinterlegt mit kräftigem Rand links (Farben kommen aus Calendar.tsx) */
 .fc .put-planned {
   border-width: 0 0 0 3px !important;

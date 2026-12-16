@@ -82,7 +82,11 @@ export async function runPlanner(now = new Date()) {
   // ----- Fächer und Hobbys -----
   const current = await db.semester.findFirst({ where: { isCurrent: true } });
   const courses = await db.course.findMany({
-    where: current ? { semesterId: current.id } : { examDate: { gte: rangeStart } },
+    where: {
+      ...(current ? { semesterId: current.id } : { examDate: { gte: rangeStart } }),
+      // bestandene und angerechnete Fächer brauchen keine Lernzeit mehr
+      status: { notIn: ["PASSED", "CREDITED"] },
+    },
     include: { topics: true, semester: true },
   });
   const hobbies = await db.hobby.findMany();

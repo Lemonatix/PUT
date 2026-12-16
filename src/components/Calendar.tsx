@@ -8,6 +8,7 @@ import deLocale from "@fullcalendar/core/locales/de";
 import type { EventInput, EventSourceFuncArg } from "@fullcalendar/core";
 import { useRef, useState } from "react";
 import { CATEGORIES, categoryColor } from "@/lib/categories";
+import { mergeDuplicates, shortTitle } from "@/lib/calendarDisplay";
 import { button } from "@/lib/ui";
 import { EventDetailsDialog, NewEventDialog, type EventDetails, type NewEventDraft } from "./EventDialogs";
 
@@ -23,9 +24,12 @@ async function loadEvents(info: EventSourceFuncArg): Promise<CacheEntry> {
   const qs = new URLSearchParams({ start: info.startStr, end: info.endStr });
   const res = await fetch(`/api/events?${qs}`);
   if (!res.ok) throw new Error("Termine konnten nicht geladen werden.");
-  const raw: (EventInput & { extendedProps: { category: string; planned?: boolean } })[] = await res.json();
-  const events = raw.map((e) => {
+  const raw: (EventInput & { extendedProps: { category: string; planned?: boolean; kind?: string } })[] = await res.json();
+  const events = mergeDuplicates(raw).map((e) => {
     const color = (e.color as string | undefined) ?? categoryColor(e.extendedProps.category);
+    // Lange TUMonline-Titel kürzen; der volle Titel bleibt für Tooltip und Dialog erhalten
+    const full = e.title ?? "";
+    e = { ...e, title: e.extendedProps.kind === "import" ? shortTitle(full) : full, extendedProps: { ...e.extendedProps, fullTitle: full } };
     // Geplante Blöcke hell hinterlegt, damit feste Termine hervorstechen
     return e.extendedProps.planned
       ? {
@@ -95,7 +99,7 @@ export default function Calendar() {
           const e = info.event;
           setDetails({
             id: e.id,
-            title: e.title,
+            title: e.extendedProps.fullTitle ?? e.title,
             start: e.start,
             end: e.end,
             allDay: e.allDay,
@@ -119,6 +123,13 @@ export default function Calendar() {
         nowIndicator
         slotMinTime="07:00:00"
         slotMaxTime="23:00:00"
+        // Gleichzeitige Termine nebeneinander statt übereinander; ab 4 parallelen ein „+ mehr“
+        slotEventOverlap={false}
+        eventMaxStack={3}
+        moreLinkContent={(arg) => `+${arg.num}`}
+        eventMinHeight={22}
+        // Zeit und Titel untereinander, damit schmale Spalten lesbar bleiben
+        eventTimeFormat={{ hour: "2-digit", minute: "2-digit", meridiem: false }}
         height="auto"
         events={(info: EventSourceFuncArg, success: (events: EventInput[]) => void, failure: (e: Error) => void) => {
           const key = `${info.startStr}|${info.endStr}`;
@@ -142,7 +153,8 @@ export default function Calendar() {
         ]}
         eventDidMount={({ event, el }) => {
           const { location, description } = event.extendedProps;
-          el.title = [event.extendedProps.tentative ? `${event.title} (vorläufig)` : event.title, location, description]
+          const title = event.extendedProps.fullTitle ?? event.title;
+          el.title = [event.extendedProps.tentative ? `${title} (vorläufig)` : title, location, description]
             .filter(Boolean)
             .join("\n");
         }}
