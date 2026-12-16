@@ -34,6 +34,15 @@ model Course {
   color      String    @default("#3b82f6")
   examDate   DateTime?
   examType   String? // "written" | "oral" | "project" | ...
+  examTime   String? // "14:00" (Ortszeit), leer = ganztägig
+  examRoom   String?
+  // Wiederholungstermin (z. B. im April)
+  retakeDate DateTime?
+  retakeTime String?
+  retakeRoom String?
+  // OPEN = offen, PASSED = bestanden, FAILED = nicht bestanden, CREDITED = angerechnet
+  status     String    @default("OPEN")
+  grade      Float? // z. B. 2.3
   // Kürzel/Name, wie es im TUMonline-Kalender auftaucht – zum Zuordnen importierter Termine
   matchText  String?
   topics     Topic[]
@@ -51,6 +60,16 @@ model Topic {
   // relativer Anteil am Prüfungsstoff
   weight   Int    @default(1)
   events   Event[]
+}
+
+// Einstellungen für die ECTS-Rechnung (genau ein Datensatz mit id "default")
+model StudySettings {
+  id         String @id @default("default")
+  // ECTS aus Semestern, die nicht in PUT eingetragen sind
+  priorEcts  Int    @default(0)
+  degreeEcts Int    @default(180) // für den Abschluss nötig
+  thesisEcts Int    @default(110) // ab hier Anmeldung der Bachelorarbeit
+  masterEcts Int    @default(130) // ab hier Master-Bewerbung
 }
 
 // ---------- Kalender ----------
@@ -91,6 +110,8 @@ model Event {
   planned     Boolean         @default(false)
   // true = ausgeblendet (gelöschter importierter Termin; bleibt gespeichert, damit ihn der Abgleich nicht wieder anlegt)
   hidden      Boolean         @default(false)
+  // true = vorläufig / noch nicht sicher (z. B. „wahrscheinlich gegen 14:30“)
+  tentative   Boolean         @default(false)
 
   @@unique([sourceId, externalId])
   @@index([start])
@@ -129,8 +150,12 @@ model PlannerSettings {
 model Hobby {
   id             String          @id @default(cuid())
   name           String
-  // PRACTICE = flexibel üben (z. B. Instrument), FIXED = feste Termine (z. B. Vereinstraining)
+  // PRACTICE = flexibel üben (z. B. Instrument), FIXED = feste Termine (z. B. Vereinstraining),
+  // PROJECT = eigenes Projekt (kein Niveau, dafür Meilenstein und „zuletzt dran gearbeitet“)
   kind           String          @default("PRACTICE")
+  // nur für Projekte
+  milestone      String?
+  lastWorkedAt   DateTime?
   currentLevel   Int             @default(1) // 1–10
   targetLevel    Int             @default(5) // 1–10
   // Zusätzliche flexible Übungszeit pro Woche (zusätzlich zu festen Terminen)

@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { num, str } from "@/lib/form";
-import { scheduleMinutes, suggestedWeeklyMinutes } from "@/lib/leisure";
+import { date, num, str } from "@/lib/form";
+import { isProject, scheduleMinutes, suggestedWeeklyMinutes, todayYmd } from "@/lib/leisure";
 
 
 function refresh() {
@@ -12,9 +12,13 @@ function refresh() {
 }
 
 async function hobbyData(f: FormData, hobbyId?: string) {
+  const kind = str(f, "kind") ?? "PRACTICE";
+  const project = isProject(kind);
   const currentLevel = num(f, "currentLevel") ?? 1;
   const targetLevel = num(f, "targetLevel") ?? 5;
   let weeklyMinutes = num(f, "weeklyMinutes");
+  // Projekte haben kein Niveau: leer = keine feste Zeit, PUT plant nichts ein
+  if (weeklyMinutes === null && project) weeklyMinutes = 0;
   // Leer gelassen → Empfehlung übernehmen (feste Termine werden angerechnet)
   if (weeklyMinutes === null) {
     const schedules = hobbyId ? await db.hobbySchedule.findMany({ where: { hobbyId } }) : [];
@@ -26,12 +30,14 @@ async function hobbyData(f: FormData, hobbyId?: string) {
   }
   return {
     name: str(f, "name")!,
-    kind: str(f, "kind") ?? "PRACTICE",
+    kind,
     color: str(f, "color") ?? "#16a34a",
     currentLevel,
     targetLevel,
     weeklyMinutes,
     sessionMinutes: num(f, "sessionMinutes") ?? 30,
+    milestone: project ? str(f, "milestone") : null,
+    lastWorkedAt: project ? date(f, "lastWorkedAt") : null,
   };
 }
 
@@ -42,6 +48,12 @@ export async function createHobby(f: FormData) {
 
 export async function updateHobby(id: string, f: FormData) {
   await db.hobby.update({ where: { id }, data: await hobbyData(f, id) });
+  refresh();
+}
+
+/** Projekt: „Heute dran gearbeitet“ */
+export async function markWorkedToday(id: string) {
+  await db.hobby.update({ where: { id }, data: { lastWorkedAt: new Date(todayYmd()) } });
   refresh();
 }
 

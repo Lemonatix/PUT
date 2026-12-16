@@ -15,7 +15,24 @@ export const WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freita
 export const HOBBY_KINDS: Record<string, { label: string; hint: string }> = {
   PRACTICE: { label: "Üben", hint: "Flexible Übungszeit, die PUT in freie Lücken legt (z. B. Instrument, Sprache)." },
   FIXED: { label: "Feste Termine", hint: "Training an festen Tagen (z. B. Verein). Zusätzliche Übungszeit optional." },
+  PROJECT: {
+    label: "Projekt",
+    hint: "Eigenes Projekt ohne Niveau (z. B. Software, Bastelei). Mit nächstem Meilenstein und „zuletzt dran gearbeitet“.",
+  },
 };
+
+export const isProject = (kind: string) => kind === "PROJECT";
+
+/** „heute“, „gestern“, „vor 5 Tagen“, „vor 3 Wochen“ – oder null, wenn unbekannt. */
+export function sinceLabel(d: Date | null, today = todayYmd()) {
+  if (!d) return null;
+  const days = daysBetween(d.toISOString().slice(0, 10), today);
+  if (days <= 0) return "heute";
+  if (days === 1) return "gestern";
+  if (days < 14) return `vor ${days} Tagen`;
+  if (days < 60) return `vor ${Math.round(days / 7)} Wochen`;
+  return `vor ${Math.round(days / 30)} Monaten`;
+}
 
 /**
  * Empfohlene flexible Übungszeit pro Woche.

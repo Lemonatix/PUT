@@ -16,7 +16,7 @@ export type PlanCourse = {
   hasExam: boolean;
   topics: PlanTopic[];
 };
-export type PlanHobby = { id: string; name: string; weeklyMinutes: number; sessionMinutes: number };
+export type PlanHobby = { id: string; name: string; weeklyMinutes: number; sessionMinutes: number; kind?: string; milestone?: string | null };
 
 export type PlanSettings = {
   dayStart: number;
@@ -225,7 +225,12 @@ export function plan(input: {
       const [a, b] = slot[1] - slot[0] > h.sessionMinutes ? [slot[1] - h.sessionMinutes, slot[1]] : slot;
       take([a, b]);
       hobbyCredit.set(h.id, credit - (b - a));
-      blocks.push({ date: day.date, start: a, end: b, kind: "HOBBY", hobbyId: h.id, title: `${h.name} üben`, description: "" });
+      const project = h.kind === "PROJECT";
+      blocks.push({
+        date: day.date, start: a, end: b, kind: "HOBBY", hobbyId: h.id,
+        title: project ? `${h.name}: weiterarbeiten` : `${h.name} üben`,
+        description: project && h.milestone ? `Nächster Meilenstein: ${h.milestone}` : "",
+      });
     }
   }
 

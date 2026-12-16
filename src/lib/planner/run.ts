@@ -1,4 +1,6 @@
 import { db } from "../db";
+import { examSlots } from "../exams";
+import { EXAM_MINUTES } from "../uni";
 import { eachDay, todayYmd } from "../leisure";
 import { plan, type Interval, type PlanDay, type PlanSettings } from "./core";
 import { parseHm, toInstant, toLocal } from "./time";
@@ -57,6 +59,19 @@ export async function runPlanner(now = new Date()) {
       if (to > from) day.busy.push([from, to] as Interval);
     }
   }
+  // Prüfungen mit Uhrzeit blockieren ihre Zeit
+  const examCourses = await db.course.findMany({
+    where: {
+      OR: [
+        { examDate: { gte: rangeStart, lt: rangeEnd }, examTime: { not: null } },
+        { retakeDate: { gte: rangeStart, lt: rangeEnd }, retakeTime: { not: null } },
+      ],
+    },
+  });
+  for (const slot of examCourses.flatMap(examSlots)) {
+    const day = byDate.get(slot.date);
+    if (day && slot.time) day.busy.push([parseHm(slot.time), parseHm(slot.time) + EXAM_MINUTES]);
+  }
   const schedules = await db.hobbySchedule.findMany();
   for (const day of days) {
     for (const s of schedules.filter((s) => s.weekday === day.weekday)) {
@@ -84,7 +99,14 @@ export async function runPlanner(now = new Date()) {
       deadline: (c.examDate ?? c.semester.endDate).toISOString().slice(0, 10),
       topics: c.topics,
     })),
-    hobbies: hobbies.map((h) => ({ id: h.id, name: h.name, weeklyMinutes: h.weeklyMinutes, sessionMinutes: h.sessionMinutes })),
+    hobbies: hobbies.map((h) => ({
+      id: h.id,
+      name: h.name,
+      kind: h.kind,
+      milestone: h.milestone,
+      weeklyMinutes: h.weeklyMinutes,
+      sessionMinutes: h.sessionMinutes,
+    })),
   });
 
   await db.event.createMany({

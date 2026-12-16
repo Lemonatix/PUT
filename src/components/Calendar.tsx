@@ -72,6 +72,10 @@ export default function Calendar() {
           <span className="put-planned-swatch h-2.5 w-4 rounded-sm" />
           automatisch geplant
         </li>
+        <li className="flex items-center gap-1.5">
+          <span className="h-2.5 w-4 rounded-sm border border-dashed border-current" />
+          vorläufig
+        </li>
       </ul>
         <button type="button" onClick={newEventNow} className={button}>+ Termin</button>
       </div>
@@ -99,6 +103,7 @@ export default function Calendar() {
             location: e.extendedProps.location ?? undefined,
             description: e.extendedProps.description ?? undefined,
             link: e.extendedProps.link,
+            tentative: e.extendedProps.tentative,
           });
         }}
         plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
@@ -131,10 +136,15 @@ export default function Calendar() {
           }
           loadEvents(info).then((r) => success(r.events), failure);
         }}
-        eventClassNames={({ event }) => (event.extendedProps.planned ? ["put-planned"] : [])}
+        eventClassNames={({ event }) => [
+          ...(event.extendedProps.planned ? ["put-planned"] : []),
+          ...(event.extendedProps.tentative ? ["put-tentative"] : []),
+        ]}
         eventDidMount={({ event, el }) => {
           const { location, description } = event.extendedProps;
-          el.title = [event.title, location, description].filter(Boolean).join("\n");
+          el.title = [event.extendedProps.tentative ? `${event.title} (vorläufig)` : event.title, location, description]
+            .filter(Boolean)
+            .join("\n");
         }}
       />
       <NewEventDialog

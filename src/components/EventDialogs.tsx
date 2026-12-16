@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { CATEGORIES } from "@/lib/categories";
 import { button, input } from "@/lib/ui";
@@ -15,6 +15,7 @@ const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), 
 /** Gemeinsames Grundgerüst: natives <dialog>, öffnet/schließt sich über `open`. */
 function Dialog({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -24,13 +25,15 @@ function Dialog({ open, onClose, title, children }: { open: boolean; onClose: ()
   return (
     <dialog
       ref={ref}
+      aria-labelledby={titleId}
+      aria-modal="true"
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()} // Klick auf den Hintergrund schließt
       className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-black/10 bg-[var(--background)] p-0 text-[var(--foreground)] backdrop:bg-black/40 dark:border-white/10"
     >
       <div className="space-y-4 p-5">
         <div className="flex items-start gap-3">
-          <h2 className="flex-1 text-lg font-semibold">{title}</h2>
+          <h2 id={titleId} className="flex-1 text-lg font-semibold">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Schließen" className="text-black/50 dark:text-white/50">✕</button>
         </div>
         {children}
@@ -43,15 +46,23 @@ function Dialog({ open, onClose, title, children }: { open: boolean; onClose: ()
 
 export type NewEventDraft = { start: Date; end: Date; allDay: boolean };
 
+type Conflict = { title: string; start: string; end: string; kind: string };
+
+const hm = (iso: string) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+const dayLabel = (iso: string) => new Date(iso).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
+
 export function NewEventDialog({ draft, onClose, onSaved }: { draft: NewEventDraft | null; onClose: () => void; onSaved: () => void }) {
   const [allDay, setAllDay] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Überschneidungen, die der Server gemeldet hat – nächster Klick speichert trotzdem
+  const [conflicts, setConflicts] = useState<Conflict[] | null>(null);
 
   useEffect(() => {
     if (draft) {
       setAllDay(draft.allDay);
       setError(null);
+      setConflicts(null);
     }
   }, [draft]);
 
@@ -71,6 +82,7 @@ export function NewEventDialog({ draft, onClose, onSaved }: { draft: NewEventDra
     const end = allDay ? addDays(new Date(`${endStr.slice(0, 10)}T00:00`), 1) : new Date(endStr);
     setSaving(true);
     setError(null);
+    const force = conflicts !== null;
     const res = await fetch("/api/events", {
       method: "POST",
       body: JSON.stringify({
@@ -78,12 +90,15 @@ export function NewEventDialog({ draft, onClose, onSaved }: { draft: NewEventDra
         category: f.get("category"),
         location: f.get("location"),
         description: f.get("description"),
+        tentative: f.get("tentative") === "on",
         allDay,
+        force,
         start: start.toISOString(),
         end: end.toISOString(),
       }),
     });
     setSaving(false);
+    if (res.status === 409) return setConflicts((await res.json()).conflicts ?? []);
     if (!res.ok) return setError((await res.json()).error ?? "Speichern fehlgeschlagen.");
     onSaved();
   }
@@ -91,7 +106,16 @@ export function NewEventDialog({ draft, onClose, onSaved }: { draft: NewEventDra
   return (
     <Dialog open onClose={onClose} title="Neuer Termin">
       {/* key: Formular bei jedem neuen Entwurf / Umschalten von "ganztägig" neu aufbauen */}
-      <form key={`${startDefault}-${allDay}`} onSubmit={submit} className="grid gap-3">
+      <form
+        key={`${startDefault}-${allDay}`}
+        onSubmit={submit}
+        // Zeit geändert → alte Warnung gilt nicht mehr
+        onChange={(e) => {
+          const name = (e.target as unknown as HTMLInputElement).name;
+          if (name === "start" || name === "end") setConflicts(null);
+        }}
+        className="grid gap-3"
+      >
         <label className="grid gap-1 text-sm">
           Titel
           <input name="title" required autoFocus className={input} />
@@ -126,10 +150,33 @@ export function NewEventDialog({ draft, onClose, onSaved }: { draft: NewEventDra
           Notiz (optional)
           <textarea name="description" rows={2} className={input} />
         </label>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        <label className="flex items-start gap-2 text-sm">
+          <input name="tentative" type="checkbox" className="mt-1" />
+          <span>
+            Vorläufig
+            <span className="block text-xs text-black/50 dark:text-white/50">
+              Noch nicht sicher, z. B. „wahrscheinlich gegen 14:30“. Wird gestrichelt angezeigt.
+            </span>
+          </span>
+        </label>
+        {conflicts && (
+          <div role="alert" className="rounded border border-amber-500/60 bg-amber-500/10 p-3 text-sm">
+            <p className="font-medium">Überschneidet sich mit:</p>
+            <ul className="mt-1 list-disc pl-5">
+              {conflicts.map((c, i) => (
+                <li key={i}>
+                  {c.title} <span className="text-black/55 dark:text-white/55">({dayLabel(c.start)}, {hm(c.start)}–{hm(c.end)})</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <div className="flex justify-end gap-3">
           <button type="button" onClick={onClose} className="text-sm hover:underline">Abbrechen</button>
-          <button disabled={saving} className={button}>{saving ? "Speichere…" : "Speichern"}</button>
+          <button disabled={saving} className={button}>
+            {saving ? "Speichere…" : conflicts ? "Trotzdem speichern" : "Speichern"}
+          </button>
         </div>
       </form>
     </Dialog>
@@ -148,6 +195,7 @@ export type EventDetails = {
   location?: string;
   description?: string;
   link?: string;
+  tentative?: boolean;
 };
 
 const fmt = (d: Date, allDay: boolean) =>
@@ -166,6 +214,15 @@ const KIND_INFO: Record<string, string> = {
 export function EventDetailsDialog({ event, onClose, onDeleted }: { event: EventDetails | null; onClose: () => void; onDeleted: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   if (!event) return <Dialog open={false} onClose={onClose} title="">{null}</Dialog>;
+
+  async function setTentative(tentative: boolean) {
+    if (!event) return;
+    setBusy("tentative");
+    const res = await fetch(`/api/events/${event.id}`, { method: "PATCH", body: JSON.stringify({ tentative }) });
+    setBusy(null);
+    if (res.ok) onDeleted();
+    else alert("Das hat nicht geklappt.");
+  }
   const imported = event.kind === "import";
   const deletable = ["manual", "planned"].includes(event.kind);
 
@@ -201,6 +258,9 @@ export function EventDetailsDialog({ event, onClose, onDeleted }: { event: Event
         {event.location && <dd>📍 {event.location}</dd>}
         {event.description && <dd className="whitespace-pre-line text-black/70 dark:text-white/70">{event.description}</dd>}
       </dl>
+      {event.tentative && (
+        <p className="w-fit rounded-full border border-dashed border-current px-2 py-0.5 text-xs">vorläufig – noch nicht sicher</p>
+      )}
       <p className="text-xs text-black/50 dark:text-white/50">{KIND_INFO[event.kind]}</p>
       <div className="flex flex-wrap items-center justify-end gap-2">
         {event.link && (
@@ -216,9 +276,19 @@ export function EventDetailsDialog({ event, onClose, onDeleted }: { event: Event
             </button>
           </>
         )}
+        {event.kind === "manual" && (
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => setTentative(!event.tentative)}
+            className={`${secondary} border-black/20 dark:border-white/20`}
+          >
+            {busy === "tentative" ? "…" : event.tentative ? "Steht fest" : "Als vorläufig markieren"}
+          </button>
+        )}
         {deletable && (
           <button type="button" disabled={busy !== null} onClick={() => remove(false)} className={`${secondary} border-red-600 text-red-600`}>
-            {busy ? "Lösche…" : "Löschen"}
+            {busy === "one" ? "Lösche…" : "Löschen"}
           </button>
         )}
       </div>

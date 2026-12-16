@@ -2,13 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { differenceInCalendarDays } from "date-fns";
 import { db } from "@/lib/db";
-import { courseProgress, EXAM_TYPES, formatDate, MASTERY_LEVELS, studyMethod } from "@/lib/uni";
+import { COURSE_STATUS, courseProgress, examLabel, formatDate, formatGrade, MASTERY_LEVELS, studyMethod } from "@/lib/uni";
 import { button, card, input, muted } from "@/lib/ui";
 import ProgressBar from "@/components/ProgressBar";
 import TopicRow from "@/components/TopicRow";
 import CourseFields from "@/components/CourseFields";
 import ConfirmButton from "@/components/ConfirmButton";
-import { createTopic, deleteCourse, updateCourse } from "../actions";
+import { createTopic, deleteCourse, importTopics, updateCourse } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,13 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
   if (!course) notFound();
 
   const progress = courseProgress(course.topics);
-  const daysLeft = course.examDate ? differenceInCalendarDays(course.examDate, new Date()) : null;
+  // Nach einer nicht bestandenen Prüfung zählt der Wiederholungstermin
+  const nextExam =
+    course.status === "FAILED" || (course.examDate && course.retakeDate && differenceInCalendarDays(course.examDate, new Date()) < 0)
+      ? course.retakeDate
+      : course.examDate;
+  const daysLeft = nextExam ? differenceInCalendarDays(nextExam, new Date()) : null;
+  const status = COURSE_STATUS[course.status] ?? COURSE_STATUS.OPEN;
   // Schwächste Themen mit hohem Gewicht zuerst: Lücke × Gewicht
   const focus = [...course.topics]
     .filter((t) => t.mastery < 5)
@@ -42,10 +48,14 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
         </h1>
         <p className={`text-sm ${muted}`}>
           {course.ects !== null && `${course.ects} ECTS · `}
-          {course.examDate
-            ? `${EXAM_TYPES[course.examType ?? "written"] ?? "Prüfung"} am ${formatDate(course.examDate)}`
-            : "kein Prüfungstermin"}
+          {examLabel(course.examType, course.examDate, course.examTime, course.examRoom)}
+          {course.retakeDate &&
+            ` · Wiederholung am ${formatDate(course.retakeDate)}${course.retakeTime ? `, ${course.retakeTime}` : ""}${course.retakeRoom ? ` · ${course.retakeRoom}` : ""}`}
           {` · ${course._count.events} Termine aus dem Kalender`}
+        </p>
+        <p className="flex items-center gap-2 text-sm">
+          <span className={`rounded-full px-2 py-0.5 text-xs ${status.className}`}>{status.label}</span>
+          {course.grade != null && <span>Note {formatGrade(course.grade)}</span>}
         </p>
       </div>
 
@@ -55,9 +65,17 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
           <ProgressBar value={progress} color={course.color} />
         </div>
         <div className={`${card} p-4`}>
-          <p className={`text-sm ${muted}`}>Bis zur Prüfung</p>
+          <p className={`text-sm ${muted}`}>{nextExam && nextExam === course.retakeDate ? "Bis zur Wiederholung" : "Bis zur Prüfung"}</p>
           <p className="text-2xl font-semibold tabular-nums">
-            {daysLeft === null ? "–" : daysLeft < 0 ? "vorbei" : `${daysLeft} Tage`}
+            {course.status === "PASSED" || course.status === "CREDITED"
+              ? "geschafft 🎉"
+              : daysLeft === null
+                ? "–"
+                : daysLeft < 0
+                  ? "vorbei"
+                  : daysLeft === 0
+                    ? "heute"
+                    : `${daysLeft} Tage`}
           </p>
         </div>
         <div className={`${card} p-4`}>
@@ -100,6 +118,36 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
           </select>
           <button className={button}>Hinzufügen</button>
         </form>
+        <details className={`${card} p-4`} open={course.topics.length === 0}>
+          <summary className="cursor-pointer text-sm font-medium">Mehrere Themen als Liste einfügen</summary>
+          <form action={importTopics.bind(null, course.id)} className="mt-3 space-y-3">
+            <label className="grid gap-1 text-sm">
+              Ein Thema pro Zeile
+              <textarea
+                name="list"
+                required
+                rows={6}
+                className={`${input} font-mono`}
+                placeholder={"NMR-Spektroskopie; 2\nIR-Spektroskopie; 3\nMassenspektrometrie\n- Aufzählungen aus Obsidian gehen auch"}
+              />
+              <span className={`text-xs ${muted}`}>
+                Optional nach einem „;“ den Stand (1–5) und danach das Gewicht (1–5), z. B. „Glykolyse; 3; 2“. Aufzählungszeichen
+                werden entfernt, Themen, die es schon gibt, übersprungen.
+              </span>
+            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-sm">
+                Stand ohne Angabe
+                <select name="mastery" defaultValue="1" className={input}>
+                  {MASTERY_LEVELS.map((l) => (
+                    <option key={l.value} value={l.value}>{l.value} – {l.label}</option>
+                  ))}
+                </select>
+              </label>
+              <button className={button}>Themen hinzufügen</button>
+            </div>
+          </form>
+        </details>
       </section>
 
       <details className={`${card} p-4`}>

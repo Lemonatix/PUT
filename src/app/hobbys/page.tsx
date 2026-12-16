@@ -2,7 +2,9 @@ import { db } from "@/lib/db";
 import {
   formatMinutes,
   HOBBY_KINDS,
+  isProject,
   levelLabel,
+  sinceLabel,
   scheduleMinutes,
   suggestedWeeklyMinutes,
   WEEKDAYS,
@@ -10,7 +12,7 @@ import {
 import { button, card, input, muted } from "@/lib/ui";
 import ConfirmButton from "@/components/ConfirmButton";
 import HobbyFields from "@/components/HobbyFields";
-import { addSchedule, createHobby, deleteHobby, deleteSchedule, updateHobby } from "./actions";
+import { addSchedule, createHobby, deleteHobby, deleteSchedule, markWorkedToday, updateHobby } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +28,7 @@ export default async function HobbysPage() {
         <h1 className="text-2xl font-semibold">Hobbys</h1>
         <p className={`text-sm ${muted}`}>
           Gib an, wie gut du bist und wie gut du werden willst – daraus ergibt sich eine Empfehlung für die Übungszeit.
-          Feste Trainings erscheinen automatisch im Kalender.
+          Feste Trainings erscheinen automatisch im Kalender. Eigene Projekte haben statt eines Niveaus einen nächsten Meilenstein.
         </p>
       </div>
 
@@ -37,6 +39,8 @@ export default async function HobbysPage() {
           const fixed = h.schedules.reduce((s, x) => s + scheduleMinutes(x), 0);
           const suggestion = suggestedWeeklyMinutes(h.currentLevel, h.targetLevel, fixed);
           const sessions = h.sessionMinutes > 0 ? Math.ceil(h.weeklyMinutes / h.sessionMinutes) : 0;
+          const project = isProject(h.kind);
+          const since = sinceLabel(h.lastWorkedAt);
           return (
             <li key={h.id} className={`${card} space-y-4 p-4`}>
               <div className="flex items-center gap-2">
@@ -45,6 +49,27 @@ export default async function HobbysPage() {
                 <span className={`ml-auto text-xs ${muted}`}>{HOBBY_KINDS[h.kind]?.label}</span>
               </div>
 
+              {project ? (
+                <div className="space-y-2 text-sm">
+                  <p>
+                    <span className={`text-xs ${muted}`}>Nächster Meilenstein</span>
+                    <span className="block">{h.milestone ?? <span className={muted}>– noch keiner (unter „Bearbeiten“ eintragen)</span>}</span>
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p>
+                      <span className={`text-xs ${muted}`}>Zuletzt dran gearbeitet</span>
+                      <span className="block">{since ?? "–"}</span>
+                    </p>
+                    {since !== "heute" && (
+                      <form action={markWorkedToday.bind(null, h.id)} className="ml-auto">
+                        <button className="rounded border border-black/20 px-3 py-1.5 text-sm active:scale-95 dark:border-white/20">
+                          ✓ Heute dran gearbeitet
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                </div>
+              ) : (
               <div className="space-y-1">
                 <div className="relative h-2 rounded-full bg-black/10 dark:bg-white/10">
                   <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${h.currentLevel * 10}%`, background: h.color }} />
@@ -54,6 +79,7 @@ export default async function HobbysPage() {
                   Jetzt {h.currentLevel}/10 ({levelLabel(h.currentLevel)}) → Ziel {h.targetLevel}/10 ({levelLabel(h.targetLevel)})
                 </p>
               </div>
+              )}
 
               <dl className="grid grid-cols-2 gap-2 text-sm">
                 <div>
@@ -61,12 +87,12 @@ export default async function HobbysPage() {
                   <dd>{fixed ? `${formatMinutes(fixed)} / Woche` : "–"}</dd>
                 </div>
                 <div>
-                  <dt className={`text-xs ${muted}`}>Übungszeit</dt>
+                  <dt className={`text-xs ${muted}`}>{project ? "Eingeplante Zeit" : "Übungszeit"}</dt>
                   <dd>
-                    {h.weeklyMinutes ? `${formatMinutes(h.weeklyMinutes)} / Woche` : "–"}
+                    {h.weeklyMinutes ? `${formatMinutes(h.weeklyMinutes)} / Woche` : project ? "gelegentlich" : "–"}
                     {sessions > 0 && <span className={muted}> · {sessions} × {h.sessionMinutes} min</span>}
                   </dd>
-                  {suggestion !== h.weeklyMinutes && (
+                  {!project && suggestion !== h.weeklyMinutes && (
                     <dd className={`text-xs ${muted}`}>Empfehlung: {formatMinutes(suggestion)}</dd>
                   )}
                 </div>
