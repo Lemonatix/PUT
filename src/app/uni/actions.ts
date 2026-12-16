@@ -49,7 +49,7 @@ function courseData(f: FormData) {
   return {
     name: str(f, "name")!,
     ects: num(f, "ects"),
-    color: str(f, "color") ?? "#3b82f6",
+    color: str(f, "color") ?? "#2563eb",
     examDate: date(f, "examDate"),
     examTime: time(f, "examTime"),
     examRoom: str(f, "examRoom"),

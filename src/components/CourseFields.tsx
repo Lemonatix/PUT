@@ -31,7 +31,7 @@ export default function CourseFields({ course }: { course?: Course }) {
       </label>
       <label className="grid gap-1 text-sm">
         Farbe
-        <input name="color" type="color" defaultValue={course?.color ?? "#3b82f6"} className={`${input} h-9 w-full p-1`} />
+        <input name="color" type="color" defaultValue={course?.color ?? "#2563eb"} className={`${input} h-9 w-full p-1`} />
       </label>
 
       <fieldset className="grid gap-3 sm:col-span-2 sm:grid-cols-[1fr_1fr_8rem_1fr]">
